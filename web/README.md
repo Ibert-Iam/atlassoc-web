@@ -17,6 +17,9 @@ No keys, tokens or tracking are involved; the browser connects to GreyNoise only
 Keep `Content-Security-Policy` with `frame-ancestors 'none'` and the other security headers. The page needs
 `img-src 'self'` (preview image and icon) and nothing else new. Serve `atlassoc.wasm` as `application/wasm`.
 
+After every upload run `scripts/check-headers.sh` (exit 0 = all present). The meta CSP in `index.html` cannot set
+`frame-ancestors`, so if the host loses these headers the page could be framed (clickjacking); the check catches that.
+
 ## Screen size and pixel density
 The core draws a 900-pixel-high frame whose width (1440 to 2160) follows the screen's shape (`web_layout`).
 The page scales it into a canvas sized in device pixels (`devicePixelRatio`), and re-fits on resize, rotation,
