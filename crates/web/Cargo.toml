@@ -10,4 +10,4 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-threat-atlas-core = { git = "https://github.com/Ibert-Iam/threat-atlas", rev = "8a9f7e84bf5e30ee7a511e42847002007581b37c" }
+threat-atlas-core = { git = "https://github.com/Ibert-Iam/threat-atlas", rev = "9069941b3a87dae509c619e0f981672670d1c5e8" }

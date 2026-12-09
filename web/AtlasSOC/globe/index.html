@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://threat-map-api.greynoise.io; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>AtlasSOC globe preview | Threat Atlas</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050a12">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../atlassoc.css">
+</head>
+<body>
+<main>
+  <section id="gate" class="gate" aria-labelledby="title">
+    <p class="eyebrow">ATLASSOC · WEB · GLOBE PREVIEW</p>
+    <h1 id="title">AtlasSOC globe: a rotating earth with its far side</h1>
+    <p>A preview of the next AtlasSOC map: a slowly turning globe, the opposite side of the earth beside it, day and night,
+      and the hour of every time zone. It shows records from the <strong>GreyNoise public threat map</strong> as they arrive.
+      The normal map stays at <a href="../">ibert.se/AtlasSOC</a>.</p>
+    <ul>
+      <li><strong>Received records, not unique attacks.</strong> GreyNoise classifies them; no endorsement is implied.</li>
+      <li><strong>Data use:</strong> the live feed is heavy, about 0.5–1 MB per second. Avoid metered or mobile data. The view pauses whenever this tab is hidden.</li>
+      <li><strong>Privacy:</strong> your browser connects directly to GreyNoise, so GreyNoise sees your IP address. This page sends nothing else, sets no cookies and has no tracking.</li>
+    </ul>
+    <p class="actions"><button id="start" type="button">Start live view</button>
+      <a class="secondary" href="../">Normal map ↗</a></p>
+    <noscript><p class="warn">The globe needs JavaScript and WebAssembly.</p></noscript>
+  </section>
+
+  <section id="live" class="live" hidden aria-label="Live view">
+    <div class="bar">
+      <span id="status" class="status" role="status">Connecting…</span>
+      <span class="tools"><button id="fullscreen" type="button" hidden>Full screen</button>
+        <button id="stop" type="button">Stop</button></span>
+    </div>
+    <div id="stage" class="stage">
+      <canvas id="soc" width="1440" height="900" role="img" aria-label="Rotating globe with its far side and live GreyNoise threat-map records"></canvas>
+    </div>
+    <p class="rotate">Turn your device sideways for a larger globe.</p>
+    <p class="note">GreyNoise public threat map: received records, not unique attacks · hours are the local hour in each time zone ·
+      globe preview · <a href="https://github.com/Ibert-Iam/threat-atlas">source ↗</a></p>
+  </section>
+</main>
+<script src="globe.js"></script>
+</body>
+</html>
