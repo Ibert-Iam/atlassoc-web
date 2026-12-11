@@ -63,6 +63,7 @@
     layoutDirty = false;
     const box = stage.getBoundingClientRect();
     if (box.width < 1 || box.height < 1) return;
+    if (wasm && wasm.web_globe_layout) wasm.web_globe_layout(Math.round(box.width), Math.round(box.height));
     const fw = wasm ? wasm.web_globe_width() : 1440, fh = wasm ? wasm.web_height() : 900;
     const cssW = Math.max(1, Math.floor(Math.min(box.width, box.height * fw / fh)));
     const cssH = Math.max(1, Math.floor(cssW * fh / fw));
