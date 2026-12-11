@@ -17,7 +17,16 @@
 
   async function load() {
     if (wasm) return wasm;
-    const bytes = await (await fetch('atlassoc-globe.wasm', { credentials: 'omit' })).arrayBuffer();
+    // 'no-cache' revalidates on every load, so a rebuilt wasm is never hidden by an old cached copy.
+    const bytes = await (await fetch('atlassoc-globe.wasm', { credentials: 'omit', cache: 'no-cache' })).arrayBuffer();
+    // The first 8 hex digits of the wasm's SHA-256 go in the page note, so a screenshot shows which build ran.
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest('SHA-256', bytes).then((d) => {
+        const hex = Array.from(new Uint8Array(d).slice(0, 4), (b) => b.toString(16).padStart(2, '0')).join('');
+        const note = document.querySelector('.note');
+        if (note) note.append(' · build ' + hex);
+      }).catch(() => {});
+    }
     const { instance } = await WebAssembly.instantiate(bytes, {});
     wasm = instance.exports;
     return wasm;
