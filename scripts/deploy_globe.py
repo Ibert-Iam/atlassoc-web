@@ -33,7 +33,7 @@ def keychain_account():
 
 def connect():
     user = keychain_account()
-    pw = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", user, "-w"],
+    pw = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"],
                         capture_output=True, text=True)
     if pw.returncode != 0:
         sys.exit("Could not read the password from Keychain.")
