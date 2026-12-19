@@ -5,14 +5,13 @@
     python3 -I scripts/deploy_globe.py publish             # back up an existing folder, upload, read back
 
 Only the three files in PUBLISH are sent, only into /ibert.se/public_html/AtlasSOC/globe/. Nothing else on the
-host is read, changed or deleted (a failed .uploading temporary file of ours is removed). The password is read from
-macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading, is renamed,
+host is read, changed or deleted (a failed .uploading temporary file of ours is removed). The account and password
+are read from macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading, is renamed,
 then read back and compared by SHA-256. Build first: sh scripts/build-globe.sh
 """
-import ftplib, hashlib, io, os, ssl, subprocess, sys, time
+import ftplib, hashlib, io, os, re, ssl, subprocess, sys, time
 
 HOST = "ftpcluster.loopia.se"
-USER = "IbertLoopiaFtp"
 KEYCHAIN_SERVICE = "IbertConsulting.CL.LoopiaFTPS"
 REMOTE = "/ibert.se/public_html/AtlasSOC/globe"
 LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "AtlasSOC", "globe")
@@ -23,8 +22,18 @@ BACKUPS = os.path.expanduser("~/Documents/Ibert.se-live-backups")
 def sha(b): return hashlib.sha256(b).hexdigest()
 
 
+def keychain_account():
+    """The account name of our Keychain item (attributes only; this call does not return the password)."""
+    r = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE], capture_output=True, text=True)
+    m = re.search(r'^\s*"acct"<blob>="([^"]+)"$', r.stdout, re.M)
+    if r.returncode != 0 or not m:
+        sys.exit("Could not read the account from Keychain.")
+    return m.group(1)
+
+
 def connect():
-    pw = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", USER, "-w"],
+    user = keychain_account()
+    pw = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", user, "-w"],
                         capture_output=True, text=True)
     if pw.returncode != 0:
         sys.exit("Could not read the password from Keychain.")
@@ -33,7 +42,7 @@ def connect():
     ctx.load_default_certs()
     f = ftplib.FTP_TLS(context=ctx)
     f.connect(HOST, 21, timeout=30)
-    f.login(USER, pw.stdout.strip())
+    f.login(user, pw.stdout.strip())
     f.prot_p()
     f.set_pasv(True)
     return f
@@ -58,6 +67,8 @@ def backup_existing(f):
     dest = os.path.join(BACKUPS, time.strftime("%Y%m%d-%H%M%S") + "-globe")
     os.makedirs(dest, exist_ok=True)
     for n in names:
+        if n in ("", ".", "..") or "/" in n or "\\" in n or "\0" in n:  # names come from the server
+            sys.exit("Unexpected file name on the server; nothing uploaded.")
         data = fetch(f, REMOTE + "/" + n)
         if data is None:
             sys.exit(f"Backup failed for {n}; nothing uploaded.")
