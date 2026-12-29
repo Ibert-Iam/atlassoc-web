@@ -116,7 +116,7 @@ def remove_copy(f, remote):
             (connect() if again else f).delete(remote)
             print("  Copy deleted: visitors get the plain file.")
             return
-        except ftplib.all_errors:
+        except (*ftplib.all_errors, SystemExit):  # connect() exits when the Keychain is locked
             pass
     print(f"  DELETE BY HAND NOW: {remote}. Visitors may get a broken program.")
 

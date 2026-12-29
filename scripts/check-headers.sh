@@ -21,6 +21,11 @@ check "http redirects to https" "$plain" "^location:[[:space:]]*https://"
 # What a browser unpacks must be the .wasm itself, also when the host sends a compressed copy.
 wasm_sha() { curl -fsS --max-time 60 "$@" "${BASE}$file" | shasum -a 256; }
 for file in atlassoc.wasm globe/atlassoc-globe.wasm; do
+  # The globe page is published separately and may not be there.
+  if [ "$file" != atlassoc.wasm ] &&
+    [ "$(curl -sSI -o /dev/null -w '%{http_code}' --max-time 20 "${BASE}$file")" = 404 ]; then
+    echo "$file is not published here: skipped"; continue
+  fi
   want="$(wasm_sha -H 'Accept-Encoding: identity')" || want="unreadable"
   # Asked for by name and unpacked here: curl on macOS cannot unpack brotli itself.
   for enc in gzip br; do
