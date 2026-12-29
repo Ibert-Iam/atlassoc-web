@@ -109,6 +109,18 @@ def backup_existing(f):
     print(f"Backup: {len(names)} files in {dest}")
 
 
+def remove_copy(f, remote):
+    """Deletes a doubtful compressed copy, over a new connection if the old one is gone."""
+    for again in (False, True):
+        try:
+            (connect() if again else f).delete(remote)
+            print("  Copy deleted: visitors get the plain file.")
+            return
+        except ftplib.all_errors:
+            pass
+    print(f"  DELETE BY HAND NOW: {remote}. Visitors may get a broken program.")
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] != "publish":
@@ -145,10 +157,15 @@ def main():
             except ftplib.all_errors:
                 pass
             sys.exit(f"Upload of {n} failed.")
-        ok = sha(fetch(f, remote) or b"") == sha(d)
+        try:
+            ok = sha(fetch(f, remote) or b"") == sha(d)
+        except ftplib.all_errors:
+            ok = False
         print(f"  {n}: read back equal = {ok}")
         if not ok:
-            sys.exit("Read-back differs.")
+            if n in COPIES:  # the host would send it instead of the good .wasm
+                remove_copy(f, remote)
+            sys.exit("Read-back differs or failed.")
     f.quit()
 
 
