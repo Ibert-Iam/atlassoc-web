@@ -17,7 +17,9 @@ check "no X-Robots-Tag noindex" "$(grep -iE '^x-robots-tag:.*noindex' <<<"$page"
 check "atlassoc.wasm served as application/wasm" "$wasm" "^content-type:[[:space:]]*application/wasm"
 # The .htaccess rules for compressed copies can switch off this redirect.
 plain="$(curl -sSI --max-time 20 "http://${BASE#https://}")" || plain=""
-check "http redirects to https" "$plain" "^location:[[:space:]]*https://"
+target="$(tr -d '\r' <<<"$plain" | awk 'tolower($1)=="location:"{print $2}')"
+if [ "$target" = "$BASE" ]; then echo "✅ http redirects to the same page on https"
+else echo "🚨 http redirects to '${target:-nothing}', not to $BASE"; fail=1; fi
 # What a browser unpacks must be the .wasm itself, also when the host sends a compressed copy.
 wasm_sha() { curl -fsS --max-time 60 "$@" "${BASE}$file" | shasum -a 256; }
 for file in atlassoc.wasm globe/atlassoc-globe.wasm; do

@@ -2,6 +2,7 @@
 # Merge into the .htaccess of /AtlasSOC/ on the host (it also covers /AtlasSOC/globe/). To undo, remove this block.
 # First read the .htaccess of the folders above. "RewriteEngine On" here switches off their rewrite rules for
 # /AtlasSOC/, a redirect from http to https for example. If they have any, repeat them above this block.
+# A rule that builds the address from $1 loses "AtlasSOC/" here: use https://%{HTTP_HOST}%{REQUEST_URI} instead.
 # Run scripts/check-headers.sh before and after. The copies must come from the same build as the .wasm, or browsers get an old program: scripts/compress-wasm.sh.
 <IfModule mod_rewrite.c>
 <IfModule mod_headers.c>
