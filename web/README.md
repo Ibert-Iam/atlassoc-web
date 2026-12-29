@@ -1,6 +1,7 @@
 # AtlasSOC web page (ibert.se/AtlasSOC)
 
-Static files only. Build the WebAssembly module with `scripts/build-web.sh`, then upload `web/AtlasSOC/` as is
+Static files only. Build the WebAssembly module with `scripts/build-web.sh`, then upload `web/AtlasSOC/`, with the
+compressed copies last and the old ones deleted first (see "Smaller WebAssembly download")
 (`index.html`, `atlassoc.js`, `atlassoc.css`, `atlassoc.wasm`, `atlassoc-preview.jpg`, `icon.svg`, `sitemap.xml`).
 No keys, tokens or tracking are involved; the browser connects to GreyNoise only after the visitor presses Start.
 

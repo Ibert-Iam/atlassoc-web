@@ -1,6 +1,8 @@
 # Sends the ready-made .br or .gz copy of a .wasm file to browsers that accept it; others get the plain file.
 # Merge into the .htaccess of /AtlasSOC/ on the host (it also covers /AtlasSOC/globe/). To undo, remove this block.
-# The copies must come from the same build as the .wasm, or browsers get an old program: scripts/compress-wasm.sh.
+# First read the .htaccess of the folders above. "RewriteEngine On" here switches off their rewrite rules for
+# /AtlasSOC/, a redirect from http to https for example. If they have any, repeat them above this block.
+# Run scripts/check-headers.sh before and after. The copies must come from the same build as the .wasm, or browsers get an old program: scripts/compress-wasm.sh.
 <IfModule mod_rewrite.c>
 <IfModule mod_headers.c>
 RewriteEngine On
@@ -17,6 +19,11 @@ RewriteRule ^(.+\.wasm)$ $1.gz [L]
   RemoveLanguage .br
   RemoveEncoding .br .gz
   ForceType application/wasm
+  # Already compressed: keep the host from compressing it again.
+  <IfModule mod_env.c>
+    SetEnv no-gzip 1
+    SetEnv no-brotli 1
+  </IfModule>
 </FilesMatch>
 <FilesMatch "\.wasm\.br$">
   Header set Content-Encoding br
