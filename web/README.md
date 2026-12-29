@@ -22,9 +22,12 @@ After every upload run `scripts/check-headers.sh` (exit 0 = all present). The me
 
 ## Smaller WebAssembly download
 `scripts/compress-wasm.sh FILE.wasm` writes `.br` and `.gz` copies (about 0.49 and 0.66 MB instead of 1.85 MB), and
-`web/wasm-compression.htaccess` makes the host send them to browsers that accept them. Put the copies and the `.wasm`
-from the same build on the host together, every time: a leftover copy would give visitors the old program. On an
-update, remove the old copies first, then upload the `.wasm`, then the new copies.
+`web/wasm-compression.htaccess` makes the host send them to browsers that accept them. The host
+prefers a copy to the `.wasm`, so a leftover or half-uploaded copy gives visitors an old or broken program:
+- Building removes the old local copies. Run `compress-wasm.sh` after every build.
+- When uploading, delete the old copies on the host first, then send the `.wasm`, then the new copies. Send each file
+  under a temporary name (`<name>.uploading`) and rename it when it is complete.
+- `scripts/deploy_globe.py` does all of this for the globe page, and refuses copies from another build.
 
 ## Screen size and pixel density
 The core draws a 900-pixel-high frame whose width (1440 to 2160) follows the screen's shape (`web_layout`).
