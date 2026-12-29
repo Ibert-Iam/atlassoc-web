@@ -25,8 +25,8 @@ After every upload run `scripts/check-headers.sh` (exit 0 = all present). The me
 `web/wasm-compression.htaccess` makes the host send them to browsers that accept them. The host
 prefers a copy to the `.wasm`, so a leftover or half-uploaded copy gives visitors an old or broken program:
 - Building removes the old local copies. Run `compress-wasm.sh` after every build.
-- When uploading, delete the old copies on the host first, then send the `.wasm`, then the new copies. Send each file
-  under a temporary name (`<name>.uploading`) and rename it when it is complete.
+- When uploading, delete the old copies on the host first, then send the `.wasm` and the page files, and the new copies
+  last. Send each file under a temporary name (`<name>.uploading`), compare it, and only then rename it.
 - `scripts/deploy_globe.py` does all of this for the globe page, and refuses copies from another build.
 
 ## Screen size and pixel density

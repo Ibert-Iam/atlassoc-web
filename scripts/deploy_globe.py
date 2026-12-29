@@ -9,8 +9,8 @@ Only the three files in PUBLISH and the compressed copies of the .wasm (.br, .gz
 because the host prefers them to the .wasm (web/wasm-compression.htaccess). New copies are sent only when they exist
 here (scripts/compress-wasm.sh) and unpack to exactly this .wasm; without them, visitors get the plain file. Nothing
 else on the host is changed or deleted (a failed .uploading temporary file of ours is removed). The account and password
-are read from macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading, is renamed,
-then read back and compared by SHA-256. Build first: sh scripts/build-globe.sh
+are read from macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading,
+is read back and compared by SHA-256, renamed, and read back again. Build first: sh scripts/build-globe.sh
 """
 import ftplib, gzip, hashlib, io, os, re, ssl, subprocess, sys, time, zlib
 
@@ -91,12 +91,12 @@ def local_copies(wasm):
 
 
 def backup_existing(f):
-    """Saves the files already in the globe folder (none on the first publish) and returns their names."""
+    """Saves the files already in the globe folder (none on the first publish)."""
     try:
         names = [n for n, facts in f.mlsd(REMOTE) if facts.get("type") == "file"]
     except ftplib.error_perm:
         print("No live globe folder yet: nothing to back up.")
-        return []
+        return
     dest = os.path.join(BACKUPS, time.strftime("%Y%m%d-%H%M%S") + "-globe")
     os.makedirs(dest, exist_ok=True)
     for n in names:
@@ -107,7 +107,6 @@ def backup_existing(f):
             sys.exit(f"Backup failed for {n}; nothing uploaded.")
         open(os.path.join(dest, n), "wb").write(data)
     print(f"Backup: {len(names)} files in {dest}")
-    return names
 
 
 def main():
@@ -115,28 +114,30 @@ def main():
     if not args or args[0] != "publish":
         sys.exit(__doc__)
     jobs = [(n, open(os.path.join(LOCAL, n), "rb").read()) for n in PUBLISH]
-    jobs[1:1] = local_copies(jobs[0][1])  # right after the .wasm they are made from
+    jobs += local_copies(jobs[0][1])  # last: the page is complete without them
     for n, d in jobs:
         print(f"{n} -> {REMOTE}/{n} ({len(d)} bytes, sha256 {sha(d)[:12]})")
     if "--dry-run" in args:
         return
     f = connect()
-    live = backup_existing(f)
+    backup_existing(f)
     try:
         f.mkd(REMOTE)
     except ftplib.error_perm:
         pass  # exists
     for n in COPIES:
-        if n in live:
-            try:
-                f.delete(REMOTE + "/" + n)
-            except ftplib.all_errors:
-                sys.exit(f"Could not delete the old {n}; nothing uploaded.")
+        try:
+            f.delete(REMOTE + "/" + n)
             print(f"  {n}: old copy deleted")
+        except ftplib.error_perm:  # not there, or not allowed: reading it tells which
+            if fetch(f, REMOTE + "/" + n) is not None:
+                sys.exit(f"Could not delete the old {n}; nothing uploaded.")
     for n, d in jobs:
         remote = REMOTE + "/" + n
         try:
             f.storbinary("STOR " + remote + ".uploading", io.BytesIO(d))
+            if sha(fetch(f, remote + ".uploading") or b"") != sha(d):  # never give a damaged file its real name
+                raise ftplib.Error("damaged")
             f.rename(remote + ".uploading", remote)
         except ftplib.all_errors:
             try:
