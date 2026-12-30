@@ -4,18 +4,23 @@
     python3 -I scripts/deploy_globe.py publish --dry-run   # show what would be uploaded
     python3 -I scripts/deploy_globe.py publish             # back up an existing folder, upload, read back
 
-Only the three files in PUBLISH are sent, only into /ibert.se/public_html/AtlasSOC/globe/. Nothing else on the
-host is read, changed or deleted (a failed .uploading temporary file of ours is removed). The account and password
-are read from macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading, is renamed,
-then read back and compared by SHA-256. Build first: sh scripts/build-globe.sh
+Only the three files in PUBLISH and the compressed copies of the .wasm (.br, .gz) are sent, only into
+/ibert.se/public_html/AtlasSOC/globe/. Copies already there are backed up and deleted before the new .wasm goes up,
+because the host prefers them to the .wasm (web/wasm-compression.htaccess). New copies are sent only when they exist
+here (scripts/compress-wasm.sh) and unpack to exactly this .wasm; without them, visitors get the plain file. Nothing
+else on the host is changed or deleted (a failed .uploading temporary file of ours is removed). The account and password
+are read from macOS Keychain inside this process and never printed or stored. Each file goes up as <name>.uploading,
+is read back and compared by SHA-256, renamed, and read back again. Build first: sh scripts/build-globe.sh
 """
-import ftplib, hashlib, io, os, re, ssl, subprocess, sys, time
+import ftplib, gzip, hashlib, io, os, re, ssl, subprocess, sys, time, zlib
 
 HOST = "ftpcluster.loopia.se"
 KEYCHAIN_SERVICE = "IbertConsulting.CL.LoopiaFTPS"
 REMOTE = "/ibert.se/public_html/AtlasSOC/globe"
 LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "AtlasSOC", "globe")
 PUBLISH = ["atlassoc-globe.wasm", "globe.js", "index.html"]  # index.html last so its assets exist first
+WASM = PUBLISH[0]
+COPIES = [WASM + ".br", WASM + ".gz"]
 BACKUPS = os.path.expanduser("~/Documents/Ibert.se-live-backups")
 
 
@@ -57,6 +62,34 @@ def fetch(f, path):
     return buf.getvalue()
 
 
+def unpack(name, data):
+    """The bytes a browser would get from a compressed copy, or None if it is broken."""
+    if name.endswith(".gz"):
+        try:
+            return gzip.decompress(data)
+        except (OSError, EOFError, zlib.error):
+            return None
+    try:
+        r = subprocess.run(["brotli", "-d", "-c"], input=data, capture_output=True)
+    except FileNotFoundError:
+        sys.exit("brotli is needed to check the .br copy.")
+    return r.stdout if r.returncode == 0 else None
+
+
+def local_copies(wasm):
+    """The compressed copies next to the .wasm, each checked against it."""
+    found = []
+    for n in COPIES:
+        path = os.path.join(LOCAL, n)
+        if not os.path.exists(path):
+            continue
+        data = open(path, "rb").read()
+        if unpack(n, data) != wasm:
+            sys.exit(f"{n} is not a copy of this {WASM}. Run scripts/compress-wasm.sh; nothing uploaded.")
+        found.append((n, data))
+    return found
+
+
 def backup_existing(f):
     """Saves the files already in the globe folder (none on the first publish)."""
     try:
@@ -76,11 +109,24 @@ def backup_existing(f):
     print(f"Backup: {len(names)} files in {dest}")
 
 
+def remove_copy(f, remote):
+    """Deletes a doubtful compressed copy, over a new connection if the old one is gone."""
+    for again in (False, True):
+        try:
+            (connect() if again else f).delete(remote)
+            print("  Copy deleted: visitors get the plain file.")
+            return
+        except (*ftplib.all_errors, SystemExit):  # connect() exits when the Keychain is locked
+            pass
+    print(f"  DELETE BY HAND NOW: {remote}. Visitors may get a broken program.")
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] != "publish":
         sys.exit(__doc__)
     jobs = [(n, open(os.path.join(LOCAL, n), "rb").read()) for n in PUBLISH]
+    jobs += local_copies(jobs[0][1])  # last: the page is complete without them
     for n, d in jobs:
         print(f"{n} -> {REMOTE}/{n} ({len(d)} bytes, sha256 {sha(d)[:12]})")
     if "--dry-run" in args:
@@ -91,10 +137,19 @@ def main():
         f.mkd(REMOTE)
     except ftplib.error_perm:
         pass  # exists
+    for n in COPIES:
+        try:
+            f.delete(REMOTE + "/" + n)
+            print(f"  {n}: old copy deleted")
+        except ftplib.error_perm:  # not there, or not allowed: reading it tells which
+            if fetch(f, REMOTE + "/" + n) is not None:
+                sys.exit(f"Could not delete the old {n}; nothing uploaded.")
     for n, d in jobs:
         remote = REMOTE + "/" + n
         try:
             f.storbinary("STOR " + remote + ".uploading", io.BytesIO(d))
+            if sha(fetch(f, remote + ".uploading") or b"") != sha(d):  # never give a damaged file its real name
+                raise ftplib.Error("damaged")
             f.rename(remote + ".uploading", remote)
         except ftplib.all_errors:
             try:
@@ -102,10 +157,15 @@ def main():
             except ftplib.all_errors:
                 pass
             sys.exit(f"Upload of {n} failed.")
-        ok = sha(fetch(f, remote) or b"") == sha(d)
+        try:
+            ok = sha(fetch(f, remote) or b"") == sha(d)
+        except ftplib.all_errors:
+            ok = False
         print(f"  {n}: read back equal = {ok}")
         if not ok:
-            sys.exit("Read-back differs.")
+            if n in COPIES:  # the host would send it instead of the good .wasm
+                remove_copy(f, remote)
+            sys.exit("Read-back differs or failed.")
     f.quit()
 
 
