@@ -13,6 +13,9 @@
   const frame = document.createElement('canvas'), frameCtx = frame.getContext('2d');
   let wasm = null, socket = null, running = false, retry = 1000, frameId = 0, reconnectTimer = 0;
   let layoutDirty = true, dprQuery = null;
+  // 20 pictures a second, like the screensaver. The browser calls back at the screen's rate, 60 or more.
+  const FRAME_MS = 50;
+  let lastDraw = 0;
 
   async function load() {
     if (wasm) return wasm;
@@ -120,8 +123,16 @@
     relayout();
   }
 
-  function draw() {
+  function draw(now) {
     if (!running) return;
+    const elapsed = now - lastDraw;
+    // 1 ms of slack for callback times that are rounded down. A new layout (start, resize) is drawn at once.
+    if (elapsed < FRAME_MS - 1 && !layoutDirty) {
+      frameId = requestAnimationFrame(draw);
+      return;
+    }
+    // Carry the rest over, so that the average stays at 20 on any screen. A long pause is never caught up.
+    lastDraw = elapsed < FRAME_MS ? now : now - elapsed % FRAME_MS;
     if (layoutDirty) layout();
     const offsetEast = -new Date().getTimezoneOffset();
     const ptr = wasm.web_frame(Date.now(), offsetEast);
